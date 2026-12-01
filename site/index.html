@@ -64,7 +64,7 @@ title: Comparisons
   <p>Static comparison tables are available below. Enable JavaScript for filters and charts; no external services are used.</p>
   {% for group in site.data.comparison.cohorts %}
   <section class="panel">
-    <h2>Ollama {{ group.backend.version | escape }} · group {{ group.id | truncate: 12, '' }}</h2>
+    <h2>{{ group.backend.name | escape }} {{ group.backend.version | escape }} · group {{ group.id | truncate: 12, '' }}</h2>
     <p>{{ group.rows.size }} model variants · {{ group.columns.size }} score series. Each entry shows mean and complete/planned repetitions.</p>
     <div class="table-scroll"><table>
       <caption>Original scale scores, grouped by saved runtime and hardware</caption>

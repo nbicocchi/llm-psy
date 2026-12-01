@@ -19,7 +19,7 @@ class PublicationTests(unittest.TestCase):
             "model_id": "fixture", "config": {"questionnaire": {"items": [{"id": "image", "text": "Describe"}]}},
             "artifact": {"name": "fixture:1", "digest": "model-sha", "details": {"family": "fixture", "private": "local"},
                          "show": {"modelfile": "FROM /private/model/path"}},
-            "backend": {"name": "ollama", "version": "fixture"}, "hardware": self.hardware,
+            "backend": {"name": "lmstudio", "version": "fixture"}, "hardware": self.hardware,
             "runtime_model_metadata": {"modelfile": "/private/path"}, "image_hashes": {"image": "image-sha"},
         }
         self.results = {"runs": [], "visual": [{"run_id": "run", "item": "image", "response": "<Raw response unchanged>", "image": "assets/stimuli/old.jpg"}]}

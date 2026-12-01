@@ -14,7 +14,7 @@ import random
 import struct
 import zlib
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 VERSION = "folded-ink-organic-v1"
 SIZE = 640
 HALF = SIZE // 2

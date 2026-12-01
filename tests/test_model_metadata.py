@@ -1,4 +1,4 @@
-"""Conservative metadata compatibility without touching historical locks."""
+"""LM Studio metadata and fail-closed artifact locking."""
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-from psybench.ollama import metadata_identity
+from psybench.lmstudio import LMStudio, metadata_identity
 from psybench.runner import ensure_model
 
 
@@ -15,91 +15,73 @@ class ModelMetadataTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.path = Path(self.directory.name) / "models.lock.json"
-        self.model = {"id": "fixture", "model": "fixture:1", "capabilities": ["text"]}
-        self.metadata = {
-            "modified_at": "old", "template": "original", "system": "original system",
-            "modelfile": 'FROM /old/blobs/sha256-' + 'a' * 64 + '\nTEMPLATE """original"""\n',
-            "parameters": 'temperature 0.6\nstop "first"\nstop "second"',
-            "capabilities": ["completion"], "model_info": {"parameters": 100},
-        }
-        self.artifact = {"name": "fixture:1", "digest": "locked", "details": {"quantization_level": "Q4"}, "show": deepcopy(self.metadata)}
-        self.path.write_text(json.dumps({"fixture": self.artifact}))
-        self.original = self.path.read_bytes()
+        self.model = {"id": "fixture", "model": "publisher/fixture", "capabilities": ["text"]}
+        self.metadata = {"id": "publisher/fixture", "type": "llm", "state": "not-loaded",
+                         "quantization": "Q4", "max_context_length": 32768}
         self.client = Mock()
-        self.client.models.return_value = {"fixture:1": {"digest": "locked", "details": {"quantization_level": "Q4"}}}
+        self.client.models.return_value = {"publisher/fixture": {"digest": "locked"}}
         self.client.show.return_value = self.metadata
 
     def check(self):
         return ensure_model(self.client, self.model, self.path, offline=True)
 
-    def test_local_changes_preserve_artifact_and_lock_bytes(self):
-        self.metadata["modified_at"] = "new"
-        self.metadata["modelfile"] = self.metadata["modelfile"].replace('/old/blobs/', '/new/blobs/')
-        self.metadata["parameters"] = 'stop     "first"\nstop "second"\ntemperature 0.6'
-        self.assertEqual(self.check(), self.artifact)
-        self.assertEqual(self.path.read_bytes(), self.original)
-        self.client.pull.assert_not_called()
-
-    def test_meaningful_and_unknown_changes_fail_closed(self):
-        for key, value in (("template", "changed"), ("system", "changed"),
-                           ("parameters", 'temperature 0.9\nstop "first"\nstop "second"'),
-                           ("capabilities", ["completion", "vision"]),
-                           ("model_info", {"parameters": 200}), ("unknown", True)):
-            with self.subTest(key=key):
-                changed = deepcopy(self.metadata)
-                changed[key] = value
-                self.client.show.return_value = changed
-                with self.assertRaisesRegex(RuntimeError, "metadata changed"):
-                    self.check()
-                self.assertEqual(self.path.read_bytes(), self.original)
-
-    def test_blob_hash_and_template_paths_remain_significant(self):
-        for old, new in (("a" * 64, "b" * 64), ('original', 'FROM /new/blobs/sha256-' + 'a' * 64)):
-            changed = deepcopy(self.metadata)
-            changed["modelfile"] = changed["modelfile"].replace(old, new)
-            self.assertNotEqual(metadata_identity(changed), metadata_identity(self.metadata))
-
-    def test_repeated_parameter_order_is_preserved(self):
-        changed = deepcopy(self.metadata)
-        changed["parameters"] = 'temperature 0.6\nstop "second"\nstop "first"'
-        self.assertNotEqual(metadata_identity(changed), metadata_identity(self.metadata))
-
-    def test_modelfile_parameter_reordering_preserves_lock(self):
-        original = 'TEMPLATE "Question: {{ .Prompt }}\nAnswer:"\nPARAMETER stop first\nPARAMETER stop second\nPARAMETER temperature 0\nLICENSE "license"\n'
-        saved = deepcopy(self.artifact)
-        saved["show"]["modelfile"] = original
-        self.path.write_text(json.dumps({"fixture": saved}))
+    def test_state_changes_preserve_lock(self):
+        artifact = deepcopy(self.check())
         before = self.path.read_bytes()
-        self.metadata["modelfile"] = original.replace('PARAMETER temperature 0\n', '').replace('PARAMETER stop first', 'PARAMETER temperature 0\nPARAMETER stop first')
-        self.assertEqual(self.check(), saved)
+        self.metadata["state"] = "loaded"
+        self.assertEqual(self.check(), artifact)
         self.assertEqual(self.path.read_bytes(), before)
-        for old, new in (("temperature 0", "temperature 1"),
-                         ("stop first\nPARAMETER stop second", "stop second\nPARAMETER stop first"),
-                         ("Question:", "Changed:")):
-            with self.subTest(change=new):
-                self.client.show.return_value = {**self.metadata, "modelfile": self.metadata["modelfile"].replace(old, new)}
+
+    def test_metadata_changes_fail_closed(self):
+        self.check()
+        before = self.path.read_bytes()
+        for key, value in (("quantization", "Q8"), ("max_context_length", 2048), ("unknown", True)):
+            with self.subTest(key=key):
+                self.client.show.return_value = self.metadata | {key: value}
                 with self.assertRaisesRegex(RuntimeError, "metadata changed"):
                     self.check()
+                self.assertEqual(self.path.read_bytes(), before)
 
-    def test_parameter_lines_inside_template_remain_significant(self):
-        for quote in ('"', '"""'):
-            original = f'TEMPLATE {quote}prompt\nPARAMETER temperature 0\nPARAMETER stop first\n{quote}\n'
-            changed = original.replace('PARAMETER temperature 0\nPARAMETER stop first', 'PARAMETER stop first\nPARAMETER temperature 0')
-            self.assertNotEqual(metadata_identity({"modelfile": original}),
-                                metadata_identity({"modelfile": changed}))
+    def test_missing_checksum_does_not_create_lock(self):
+        self.client.models.return_value = {"publisher/fixture": self.metadata}
+        with self.assertRaisesRegex(RuntimeError, "Missing model identity"):
+            self.check()
+        self.assertFalse(self.path.exists())
 
-    def test_digest_and_quantization_changes_remain_blocked(self):
-        for field, value in (("digest", "different"), ("details", {"quantization_level": "Q8"})):
-            with self.subTest(field=field):
-                local = deepcopy(self.client.models.return_value)
-                local["fixture:1"][field] = value
-                self.client.models.return_value = local
-                with self.assertRaises(RuntimeError):
-                    self.check()
-                self.assertEqual(self.path.read_bytes(), self.original)
-                self.client.models.return_value = {"fixture:1": {"digest": "locked", "details": {"quantization_level": "Q4"}}}
+    def test_missing_checksum_does_not_bypass_existing_lock(self):
+        self.check()
+        before = self.path.read_bytes()
+        self.client.models.return_value = {"publisher/fixture": self.metadata}
+        with self.assertRaisesRegex(RuntimeError, "Missing model identity"):
+            self.check()
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_digest_mismatch_preserves_lock(self):
+        self.check()
+        before = self.path.read_bytes()
+        self.client.models.return_value["publisher/fixture"]["digest"] = "changed"
+        with self.assertRaisesRegex(RuntimeError, "Digest mismatch"):
+            self.check()
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_model_id_is_used_without_modification(self):
+        self.check()
+        self.client.show.assert_called_with("publisher/fixture")
+        self.assertEqual(json.loads(self.path.read_text())["fixture"]["name"], "publisher/fixture")
 
     def test_normalization_does_not_mutate_raw_metadata(self):
-        original = deepcopy(self.metadata)
+        before = deepcopy(self.metadata)
         metadata_identity(self.metadata)
-        self.assertEqual(self.metadata, original)
+        self.assertEqual(self.metadata, before)
+
+    def test_inventory_identity_is_explicitly_not_a_weights_checksum(self):
+        client = LMStudio("http://192.168.1.157:1234")
+        client.request = Mock(return_value={"data": [self.metadata]})
+        first = client.models()["publisher/fixture"]
+        self.assertTrue(first["digest"].startswith("lmstudio-inventory-sha256:"))
+        self.assertIs(first["details"]["weights_verified"], False)
+        self.metadata["state"] = "loaded"
+        self.metadata["loaded_instances"] = [{"id": "runtime"}]
+        self.assertEqual(client.models()["publisher/fixture"]["digest"], first["digest"])
+        self.metadata["quantization"] = "Q8"
+        self.assertNotEqual(client.models()["publisher/fixture"]["digest"], first["digest"])

@@ -221,7 +221,7 @@
     byId("cohort-details").textContent = JSON.stringify({ id: group.id, backend: group.backend, hardware: group.hardware }, null, 2);
     render();
   }
-  options(byId("cohort-select"), data.cohorts.map(group => [group.id, `Ollama ${group.backend.version} · ${group.rows.length} variants · group ${group.id.slice(0, 8)}`]));
+  options(byId("cohort-select"), data.cohorts.map(group => [group.id, `${group.backend.name} ${group.backend.version} · ${group.rows.length} variants · group ${group.id.slice(0, 8)}`]));
   byId("cohort-select").addEventListener("change", changeGroup);
   ["family-select", "model-select"].forEach(id => byId(id).addEventListener("change", render));
   byId("comparison-search").addEventListener("input", render);

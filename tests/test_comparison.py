@@ -7,7 +7,7 @@ from psybench.comparison import build_comparison
 class ComparisonTests(unittest.TestCase):
     def setUp(self):
         self.manifest = {
-            "backend": {"name": "ollama", "version": "fixture"},
+            "backend": {"name": "lmstudio", "version": "fixture"},
             "hardware": {"cpu": "fixture"},
             "artifact": {"digest": "digest", "details": {"family": "fixture"}},
             "config": {"experiment_id": "fixture", "questionnaire": {"items": [{"text": "Original"}]}, "temperature": 0.7},
@@ -47,7 +47,7 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(cell["repetitions"], [])
 
     def test_runtime_and_hardware_never_pool(self):
-        for key, value in (("backend", {"name": "ollama", "version": "new"}), ("hardware", {"cpu": "different"})):
+        for key, value in (("backend", {"name": "lmstudio", "version": "new"}), ("hardware", {"cpu": "different"})):
             with self.subTest(key=key):
                 changed = deepcopy(self.manifest)
                 changed[key] = value
@@ -65,7 +65,7 @@ class ComparisonTests(unittest.TestCase):
                 self.assertTrue(all(column["label"].endswith("]") for column in group["columns"]))
 
     def test_artifacts_and_thinking_variants_have_distinct_rows(self):
-        for field, value in (("artifact", {"digest": "other"}), ("config", self.manifest["config"] | {"think": False, "thinking_policy": "ollama-think-v1"})):
+        for field, value in (("artifact", {"digest": "other"}), ("config", self.manifest["config"] | {"inference_policy": "lmstudio-chat-json-schema-v1"})):
             with self.subTest(field=field):
                 changed = deepcopy(self.manifest)
                 changed[field] = value

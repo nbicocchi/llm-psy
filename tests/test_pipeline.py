@@ -12,7 +12,7 @@ import zlib
 from psybench.cli import build_site, main
 from psybench.core import aggregate_scores, fingerprint, item_score, load_config, option_order, parse_response, protocol_config, score_bounds, scoring_rule, validate_questionnaire
 from psybench.export import export_results
-from psybench.ollama import Ollama
+from psybench.lmstudio import LMStudio
 from psybench.runner import ensure_model, execute, execution_lock
 from psybench.store import Store
 from tests.image_fixture import png
@@ -32,7 +32,7 @@ def questionnaire():
     }
 
 
-class FakeOllama:
+class FakeLMStudio:
     def __init__(self):
         self.local = {"tiny:1": {"name": "tiny:1", "digest": "sha256:test", "details": {"quantization_level": "Q4"}}}
         self.calls = []
@@ -51,7 +51,7 @@ class FakeOllama:
         self.local[name] = {"name": name, "digest": "sha256:download"}
 
     def show(self, name):
-        return {"capabilities": ["completion", "vision"], "template": "fixture"}
+        return {"type": "vlm", "template": "fixture"}
 
     def generate(self, name, prompt, images, options, structured=False, **kwargs):
         self.calls.append({"name": name, "prompt": prompt, "images": images, "options": options, "structured": structured})
@@ -68,12 +68,8 @@ class FakeOllama:
 class ProtocolTests(unittest.TestCase):
     def test_full_questionnaires_and_keys(self):
         models, experiments, runtime = load_config(ROOT)
-        self.assertEqual(len(models), 18)
-        self.assertEqual(sum(model["capabilities"] == ["text"] for model in models), 16)
-        self.assertTrue(all(model.get("think") is False for model in models if model["model"].startswith("qwen3:")))
-        qwen3 = next(model for model in models if model["id"] == "qwen3-0.6b")
-        self.assertEqual(qwen3["model"], "qwen3:0.6b")
-        self.assertIs(qwen3["think"], False)
+        self.assertTrue(models)
+        self.assertTrue(all(model["url"] for model in models))
         sizes = {e["id"]: len(e["definition"]["items"]) for e in experiments}
         self.assertNotIn("inkblots-exploratory-v1", sizes)
         for name, expected in {"sd3-en-v1": 27, "bfi-en-v1": 44, "rorschach-exploratory-v1": 10, "swls-en-v1": 5, "fs-en-v1": 8, "ipip50-en-v1": 50}.items():
@@ -162,8 +158,8 @@ class PipelineTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.store = Store(self.root / "data/results.sqlite3")
-        self.client = FakeOllama()
-        self.models = [{"id": "tiny", "model": "tiny:1", "capabilities": ["text"]}]
+        self.client = FakeLMStudio()
+        self.models = [{"id": "tiny", "model": "tiny:1", "url": "http://127.0.0.1:1234", "capabilities": ["text"]}]
         self.experiments = [{"id": "test", "definition": questionnaire(), "repetitions": 2, "temperature": 0.7, "seed": 42, "max_tokens": 32}]
         self.output = io.StringIO()
         self.redirect = redirect_stdout(self.output)
@@ -197,14 +193,14 @@ class PipelineTests(unittest.TestCase):
         self.experiments.append(second)
         self.run_trials()
         self.assertEqual(len(self.client.calls), 8)
-        self.models.append({"id": "new-model", "model": "tiny:1", "capabilities": ["text"]})
+        self.models.append({"id": "new-model", "model": "tiny:1", "url": "http://127.0.0.1:1234", "capabilities": ["text"]})
         self.run_trials()
         self.assertEqual(len(self.client.calls), 16)
         self.assertEqual(len(self.store.runs()), 4)
 
     def test_local_metadata_changes_resume_and_preserve_raw_runtime_metadata(self):
-        old = self.client.show("tiny:1") | {"modified_at": "old", "parameters": "top_k 20\ntemperature 0.6"}
-        new = old | {"modified_at": "new", "parameters": "temperature 0.6\ntop_k 20"}
+        old = self.client.show("tiny:1") | {"state": "not-loaded"}
+        new = old | {"state": "loaded"}
         with patch.object(self.client, "show", return_value=old):
             self.assertEqual(self.run_trials(), [])
         path = self.root / "data/models.lock.json"
@@ -222,7 +218,7 @@ class PipelineTests(unittest.TestCase):
         manifest = next(m for m in self.store.runs().values() if m["config"]["experiment_id"] == "second")
         self.assertEqual(manifest["artifact"]["show"], old)
         self.assertEqual(manifest["runtime_model_metadata"], new)
-        self.assertEqual(manifest["model_metadata_policy"], "ollama-metadata-identity-v1")
+        self.assertEqual(manifest["model_metadata_policy"], "lmstudio-metadata-v1")
 
     def test_changed_protocol_creates_variant(self):
         self.run_trials()
@@ -253,32 +249,21 @@ class PipelineTests(unittest.TestCase):
         self.run_trials()
         self.assertEqual(len(self.store.runs()), 2)
 
-    def test_thinking_setting_is_sent_recorded_and_versioned(self):
+    def test_lmstudio_policy_and_request_options_are_recorded(self):
         self.run_trials()
-        original = next(iter(self.store.runs()))
-        self.assertNotIn("think", self.client.calls[0])
-        self.models[0]["think"] = False
-        self.run_trials()
-        self.assertEqual(len(self.store.runs()), 2)
-        self.assertIs(self.client.calls[-1]["think"], False)
-        self.assertIs(self.store.attempts()[-1]["record"]["think"], False)
-        manifests = self.store.runs()
-        self.assertNotIn("think", manifests[original]["config"])
-        new = next(m for key, m in manifests.items() if key != original)
-        self.assertEqual(new["config"]["thinking_policy"], "ollama-think-v1")
-        self.assertIs(new["config"]["think"], False)
-        self.run_trials()
-        self.assertEqual(len(self.client.calls), 8)
-        self.models[0]["think"] = True
-        self.run_trials()
-        self.assertEqual(len(self.store.runs()), 3)
+        manifest = next(iter(self.store.runs().values()))
+        self.assertEqual(manifest["backend"]["name"], "lmstudio")
+        self.assertEqual(manifest["config"]["inference_policy"], "lmstudio-chat-json-schema-v1")
+        self.assertNotIn("num_ctx", manifest["config"])
+        self.assertEqual(self.client.calls[0]["options"]["max_tokens"], 32)
+        self.assertNotIn("num_predict", self.client.calls[0]["options"])
 
     def test_invalid_thinking_config_rejected(self):
         config = self.root / "config"
         config.mkdir()
-        (config / "models.toml").write_text('[[models]]\nid="tiny"\nmodel="tiny:1"\ncapabilities=["text"]\nthink="false"\n')
+        (config / "models.toml").write_text('[[models]]\nid="tiny"\nmodel="tiny:1"\nurl="http://127.0.0.1:1234"\ncapabilities=["text"]\nthink="false"\n')
         (config / "experiments.toml").write_text('experiments=[]\n')
-        with self.assertRaisesRegex(ValueError, "think must be a boolean"):
+        with self.assertRaisesRegex(ValueError, "think is not supported"):
             load_config(self.root)
 
     def test_incomplete_repetitions_not_scored(self):
@@ -304,18 +289,65 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(results["runs"][0]["traits"][0]["n"], 2)
         self.assertEqual(len((self.root / "site/assets/downloads/responses.jsonl").read_text().splitlines()), 5)
 
+    def test_incomplete_response_is_saved_and_next_question_runs(self):
+        incomplete = {"done": False, "finish_reason": "length", "response": '{"choice":',
+                      "raw": {"choices": [{"finish_reason": "length",
+                              "message": {"content": '{"choice":', "reasoning_content": "unfinished reasoning"}}]},
+                      "request": {"max_tokens": 128}}
+        complete = {"done": True, "response": '{"choice": 4}'}
+        with patch.object(self.client, "generate", side_effect=[incomplete, complete, complete, complete]) as generate:
+            self.assertEqual(len(self.run_trials()), 1)
+            self.assertEqual(generate.call_count, 4)
+        attempts = self.store.attempts()
+        self.assertEqual([a["status"] for a in attempts], ["error", "ok", "ok", "ok"])
+        self.assertEqual(attempts[0]["record"]["response"], incomplete)
+        self.assertIn("finish_reason=length", attempts[0]["record"]["error"])
+
+    def test_timeout_goes_to_next_question_without_retry(self):
+        self.client.outputs = [TimeoutError("deadline reached"), '{"choice": 4}', '{"choice": 4}', '{"choice": 4}']
+        self.assertEqual(len(self.run_trials()), 1)
+        self.assertEqual(len(self.client.calls), 4)
+        self.assertEqual([a["status"] for a in self.store.attempts()], ["error", "ok", "ok", "ok"])
+
+    def test_failed_experiment_setup_does_not_block_next_test(self):
+        missing = deepcopy(self.experiments[0])
+        missing["id"] = "missing-image"
+        missing["definition"]["items"][0]["image"] = "missing.png"
+        self.experiments.insert(0, missing)
+        self.assertEqual(len(self.run_trials()), 1)
+        self.assertEqual(len(self.client.calls), 4)
+        self.assertEqual(len(self.store.runs()), 1)
+
+    def test_model_token_budget_is_recorded_and_changes_run_identity(self):
+        self.run_trials()
+        self.models[0]["max_tokens"] = 4096
+        self.run_trials()
+        self.assertEqual(len(self.store.runs()), 2)
+        self.assertEqual(self.client.calls[-1]["options"]["max_tokens"], 4096)
+        self.assertEqual({m["config"]["max_tokens"] for m in self.store.runs().values()}, {32, 4096})
+
+    def test_http_failure_preserves_diagnostics_and_next_question_runs(self):
+        from psybench.lmstudio import LMStudioError
+        self.client.outputs = [LMStudioError("HTTP 400", {"http_status": 400,
+            "raw_error_body": '{"error":"bad request"}', "request": {"model": "tiny:1"}}),
+            '{"choice": 4}', '{"choice": 4}', '{"choice": 4}']
+        self.assertEqual(len(self.run_trials()), 1)
+        record = self.store.attempts()[0]["record"]
+        self.assertEqual(record["http_status"], 400)
+        self.assertEqual(record["raw_error_body"], '{"error":"bad request"}')
+        self.assertEqual(len(self.client.calls), 4)
+
     def test_offline_missing_model_never_pulls(self):
         self.client.local.clear()
         self.assertTrue(self.run_trials())
         self.assertEqual(self.client.pulls, [])
         self.assertEqual(self.store.runs(), {})
 
-    def test_online_download_and_lock(self):
+    def test_missing_model_never_downloads_even_without_offline(self):
         self.client.local.clear()
-        self.assertEqual(self.run_trials(offline=False), [])
-        self.assertEqual(self.client.pulls, ["tiny:1"])
-        locked = json.loads((self.root / "data/models.lock.json").read_text())
-        self.assertEqual(locked["tiny"]["digest"], "sha256:download")
+        self.assertTrue(self.run_trials(offline=False))
+        self.assertEqual(self.client.pulls, [])
+        self.assertFalse((self.root / "data/models.lock.json").exists())
 
     def test_digest_mismatch_does_not_overwrite_lock(self):
         self.run_trials()
@@ -336,6 +368,12 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.run_trials(), [])
         self.assertEqual(self.client.calls, [])
         self.assertEqual(self.store.runs(), {})
+
+    def test_embedding_model_is_not_sent_to_chat(self):
+        self.models[0]["capabilities"] = ["embedding"]
+        self.assertEqual(self.run_trials(), [])
+        self.assertEqual(self.client.calls, [])
+        self.assertFalse((self.root / "data/models.lock.json").exists())
 
     def test_visual_image_is_sent_and_archived(self):
         image = self.root / "stimulus.png"
@@ -391,34 +429,39 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["env"]["BUNDLE_FROZEN"], "true")
 
     def test_remote_url_rejected(self):
-        for url in ("https://example.com", "http://192.168.1.2:11434", "file:///tmp/model"):
+        for url in ("https://example.com", "http://8.8.8.8:1234", "file:///tmp/model"):
             with self.assertRaises(ValueError):
-                Ollama(url)
+                LMStudio(url)
 
     def test_image_base64_payload(self):
-        client = Ollama("http://127.0.0.1:11434")
-        with patch.object(client, "request", return_value={"done": True}) as request:
-            client.generate("test", "prompt", [b"image"], {"seed": 1}, structured=False)
+        client = LMStudio("http://192.168.1.157:1234/v1")
+        image = png(42)
+        raw = {"choices": [{"message": {"content": "answer"}, "finish_reason": "stop"}]}
+        with patch.object(client, "request", return_value=raw) as request:
+            result = client.generate("test", "prompt", [image], {"seed": 1, "temperature": 0.7, "max_tokens": 32})
             payload = request.call_args.args[1]
-            self.assertEqual(payload["images"], [base64.b64encode(b"image").decode()])
-            self.assertNotIn("format", payload)
+            self.assertEqual(request.call_args.args[0], "/v1/chat/completions")
+            self.assertEqual(payload["messages"][0]["content"][1]["image_url"]["url"],
+                             "data:image/png;base64," + base64.b64encode(image).decode())
+            self.assertNotIn("response_format", payload)
             self.assertFalse(payload["stream"])
+            self.assertEqual(result["raw"], raw)
+            self.assertEqual(result["request"], payload)
 
     def test_likert_json_mode(self):
-        client = Ollama("http://127.0.0.1:11434")
-        with patch.object(client, "request", return_value={"done": True}) as request:
-            client.generate("test", "prompt", [], {}, structured=True)
-            self.assertEqual(request.call_args.args[1]["format"], "json")
+        client = LMStudio("http://127.0.0.1:1234")
+        raw = {"choices": [{"message": {"content": '{"choice": 4}'}, "finish_reason": "stop"}]}
+        with patch.object(client, "request", return_value=raw) as request:
+            client.generate("test", "prompt", [], {"seed": 1, "temperature": 0.7, "max_tokens": 32}, structured=True)
+            self.assertEqual(request.call_args.args[1]["response_format"]["type"], "json_schema")
             self.assertNotIn("think", request.call_args.args[1])
 
-    def test_thinking_is_a_top_level_api_option(self):
-        client = Ollama("http://127.0.0.1:11434")
-        with patch.object(client, "request", return_value={"done": True}) as request:
-            client.generate("qwen3:0.6b", "prompt", [], {}, structured=True, think=False)
-            payload = request.call_args.args[1]
-            self.assertIs(payload["think"], False)
-            self.assertNotIn("think", payload["options"])
-            self.assertEqual(payload["format"], "json")
+    def test_truncated_response_is_not_complete(self):
+        client = LMStudio("http://127.0.0.1:1234")
+        raw = {"choices": [{"message": {"content": '{"choice":'}, "finish_reason": "length"}]}
+        with patch.object(client, "request", return_value=raw):
+            result = client.generate("test", "prompt", [], {"seed": 1, "temperature": 0.7, "max_tokens": 32})
+            self.assertFalse(result["done"])
 
     def test_empty_export_cli(self):
         with tempfile.TemporaryDirectory() as directory, redirect_stdout(io.StringIO()):

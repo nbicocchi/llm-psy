@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts.prepare_rorschach import prepare, validate_image
+from assets.scripts.prepare_rorschach import prepare, validate_image
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,7 +36,7 @@ class RorschachArchiveTests(unittest.TestCase):
             manifest = target / "manifest.json"
             manifest.write_text(json.dumps({"stimuli": [entry]}))
             before = manifest.read_bytes()
-            with patch("scripts.prepare_rorschach.fetch") as fetch:
+            with patch("assets.scripts.prepare_rorschach.fetch") as fetch:
                 prepare(root, verify_only=True)
                 fetch.assert_not_called()
             self.assertEqual(before, manifest.read_bytes())

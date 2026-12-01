@@ -41,7 +41,11 @@ class WebsiteLanguageTests(unittest.TestCase):
             self.assertEqual(catalog["text_tests"], 15)
             self.assertEqual(catalog["visual_tests"], 2)
             self.assertEqual(catalog["score_series"], 25)
-            self.assertEqual(catalog["planned_trials"], 11346)
+            models, experiments, _ = config
+            expected = sum(len(e["definition"]["items"]) * e["repetitions"]
+                           for m in models for e in experiments
+                           if set(e["definition"]["requires"]) <= set(m["capabilities"]))
+            self.assertEqual(catalog["planned_trials"], expected)
             self.assertFalse((Path(directory) / "site/_data/results.json").exists())
             swls = next(e for e in catalog["experiments"] if e["id"] == "swls-en-v1")
             self.assertEqual((swls["traits"][0]["min"], swls["traits"][0]["max"]), (5, 35))

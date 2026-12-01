@@ -35,8 +35,18 @@ def load_config(root):
     for model in models:
         if not model.get("model") or not model.get("capabilities"):
             raise ValueError(f"Invalid model: {model['id']}")
-        if "think" in model and type(model["think"]) is not bool:
-            raise ValueError(f"think must be a boolean for model {model['id']}")
+        if not model.get("url"):
+            raise ValueError(f"Missing LM Studio url for model {model['id']}")
+        from .lmstudio import LMStudio
+        LMStudio(model["url"])
+        if "think" in model:
+            raise ValueError("think is not supported by LM Studio; configure reasoning on the server")
+        if "max_tokens" in model and (type(model["max_tokens"]) is not int or model["max_tokens"] < 1):
+            raise ValueError(f"max_tokens must be a positive integer for model {model['id']}")
+    runtime = config.get("runtime", {})
+    if (type(runtime.get("timeout", 120)) not in (int, float)
+            or not 0 < runtime.get("timeout", 120) <= 3600):
+        raise ValueError("runtime.timeout must be between 0 and 3600 seconds")
     for experiment in experiments:
         if type(experiment.get("repetitions")) is not int or experiment["repetitions"] < 1:
             raise ValueError("repetitions must be a positive integer")
@@ -47,7 +57,7 @@ def load_config(root):
         questionnaire = read_json(root / experiment["questionnaire"])
         validate_questionnaire(questionnaire, root)
         experiment["definition"] = questionnaire
-    return models, experiments, config.get("runtime", {})
+    return models, experiments, runtime
 
 
 def validate_questionnaire(q, root):
@@ -83,7 +93,6 @@ def protocol_config(experiment, runtime):
         "temperature": experiment.get("temperature", 0.7),
         "max_tokens": experiment.get("max_tokens", 128),
         "seed": experiment.get("seed", 42),
-        "num_ctx": runtime.get("num_ctx", 4096),
         "option_order": "seeded-cyclic-v1",
         # Repetition count is deliberately excluded: extending a run only adds trials.
     }

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import zlib
 
-from scripts.generate_organic_blots import organic_png, write_if_unchanged
+from assets.scripts.generate_organic_blots import organic_png, write_if_unchanged
 
 
 ROOT = Path(__file__).resolve().parents[1]

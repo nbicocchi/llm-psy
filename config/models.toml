@@ -1,97 +1,64 @@
-# Tags are resolved to immutable digests in data/models.lock.json on first use.
-# These models are not a controlled same-size comparison.
+# LM Studio model IDs, exactly as advertised by the server.
 [[models]]
-id = "qwen2.5-0.5b"
-model = "qwen2.5:0.5b"
+id = "lmstudio-qwen3-14b"
+model = "qwen/qwen3-14b"
+url = "http://192.168.1.157:1234"
 capabilities = ["text"]
+# Reasoning can consume the former 128-token questionnaire budget before the answer.
+max_tokens = 4096
 
 [[models]]
-id = "qwen3-0.6b"
-model = "qwen3:0.6b"
+id = "lmstudio-ministral-3-14b-instruct"
+model = "ministral-3-14b-instruct-2512"
+url = "http://192.168.1.157:1234"
+capabilities = ["text", "vision"]
+max_tokens = 4096
+
+[[models]]
+id = "lmstudio-deepseek-r1-distill-qwen-14b"
+model = "deepseek-r1-distill-qwen-14b"
+url = "http://192.168.1.157:1234"
 capabilities = ["text"]
-# Keep questionnaire responses separate from the optional reasoning mode.
-think = false
+max_tokens = 4096
 
 [[models]]
-id = "llama3.2-1b"
-model = "llama3.2:1b"
+id = "lmstudio-qwen2.5-coder-14b"
+model = "qwen/qwen2.5-coder-14b"
+url = "http://192.168.1.157:1234"
 capabilities = ["text"]
+max_tokens = 4096
 
 [[models]]
-id = "moondream"
-model = "moondream:1.8b"
-# Specialized image model: intentionally excluded from text-only questionnaires.
-capabilities = ["vision"]
-
-[[models]]
-id = "qwen3.5-9b"
-model = "qwen3.5:9b"
-# Enabled for visual experiments only; text questionnaires remain opt-in.
-capabilities = ["vision"]
-think = false
-
-[[models]]
-id = "smollm2-135m"
-model = "smollm2:135m"
+id = "lmstudio-nemotron-nano-12b-v2"
+model = "nvidia_nvidia-nemotron-nano-12b-v2"
+url = "http://192.168.1.157:1234"
 capabilities = ["text"]
+max_tokens = 4096
 
 [[models]]
-id = "gemma3-270m"
-model = "gemma3:270m"
-capabilities = ["text"]
+id = "lmstudio-gemma-4-12b"
+model = "google/gemma-4-12b"
+url = "http://192.168.1.157:1234"
+capabilities = ["text", "vision"]
+max_tokens = 4096
 
 [[models]]
-id = "granite4-350m"
-model = "granite4:350m"
-capabilities = ["text"]
+id = "lmstudio-gemma-3-12b-it"
+model = "gemma-3-12b-it"
+url = "http://192.168.1.157:1234"
+capabilities = ["text", "vision"]
+max_tokens = 4096
 
 [[models]]
-id = "smollm2-360m"
-model = "smollm2:360m"
+id = "lmstudio-mistral-nemo-instruct-2407"
+model = "mistralai/mistral-nemo-instruct-2407"
+url = "http://192.168.1.157:1234"
 capabilities = ["text"]
+max_tokens = 4096
 
 [[models]]
-id = "gemma3-1b"
-model = "gemma3:1b"
-capabilities = ["text"]
-
-[[models]]
-id = "falcon3-1b"
-model = "falcon3:1b"
-capabilities = ["text"]
-
-[[models]]
-id = "tinyllama-1.1b"
-model = "tinyllama:1.1b"
-capabilities = ["text"]
-
-[[models]]
-id = "qwen2.5-1.5b"
-model = "qwen2.5:1.5b"
-capabilities = ["text"]
-
-[[models]]
-id = "smollm2-1.7b"
-model = "smollm2:1.7b"
-capabilities = ["text"]
-
-[[models]]
-id = "qwen3-1.7b"
-model = "qwen3:1.7b"
-capabilities = ["text"]
-think = false
-
-[[models]]
-id = "granite3.3-2b"
-model = "granite3.3:2b"
-capabilities = ["text"]
-
-[[models]]
-id = "llama3.2-3b"
-model = "llama3.2:3b"
-capabilities = ["text"]
-
-[[models]]
-id = "phi4-mini-3.8b"
-model = "phi4-mini:3.8b"
-capabilities = ["text"]
+id = "lmstudio-qwen3.5-9b"
+model = "qwen/qwen3.5-9b"
+url = "http://192.168.1.157:1234"
+capabilities = ["text", "vision"]
+max_tokens = 4096

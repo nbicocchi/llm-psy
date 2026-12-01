@@ -15,7 +15,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 COMMONS = "https://commons.wikimedia.org"
 GALLERY = COMMONS + "/wiki/Rorschach_inkblot_test"
 USER_AGENT = "LocalModelObservatory/0.1 (local research stimulus archive)"

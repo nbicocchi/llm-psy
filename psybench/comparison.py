@@ -22,7 +22,7 @@ def build_comparison(manifests, summaries, scores):
             "id": cohort_id, **environment, "columns": {}, "rows": {},
         })
         config = dict(manifest["config"])
-        mode = {key: config.pop(key) for key in ("think", "thinking_policy") if key in config}
+        mode = {key: config.pop(key) for key in ("think", "thinking_policy", "inference_policy") if key in config}
         artifact = manifest["artifact"]
         row_id = fingerprint({"model": run["model"], "artifact": artifact, "mode": mode})
         row = cohort["rows"].setdefault(row_id, {

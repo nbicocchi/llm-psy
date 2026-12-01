@@ -38,7 +38,7 @@ layout: default
     <p><a href="{{ model.url | relative_url }}">Model details</a></p>
     {% for variant in model.variants %}
     <section class="stimulus-variant">
-      <h4>{{ variant.experiment | escape }} · Ollama {{ variant.backend.version | escape }}</h4>
+      <h4>{{ variant.experiment | escape }} · {{ variant.backend.name | escape }} {{ variant.backend.version | escape }}</h4>
       <p class="coverage">{{ variant.valid }} valid / {{ variant.planned }} planned repetitions for this image</p>
       <details><summary>Run variant, model artifact and hardware</summary><p>Run SHA-256: <code>{{ variant.run_id | escape }}</code></p><p>Model digest: <code>{{ variant.digest | escape }}</code></p><pre>{{ variant.hardware | jsonify | escape }}</pre></details>
       {% for response in variant.responses %}
