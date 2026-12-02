@@ -156,8 +156,8 @@ class EventLoggingTests(unittest.TestCase):
                     patch.object(client, "generate", side_effect=generate):
                 execute(root, store, client, [model], [experiment], {}, hardware={"test": True})
             console = output.getvalue()
-            self.assertIn("test | Test 1/1 | Request 1/2 | OK", console)
-            self.assertIn("test | Test 1/1 | Request 2/2 | ERROR", console)
+            self.assertIn("test | Test 1/1 | Request 1/2 | Repetition 1/1 | OK", console)
+            self.assertIn("test | Test 1/1 | Request 2/2 | Repetition 1/1 | ERROR", console)
             self.assertEqual(len([line for line in console.splitlines() if " | Request " in line]), 2)
             self.assertNotIn('choice', console)
             self.assertNotIn("question.response.received", console)
@@ -183,12 +183,30 @@ class EventLoggingTests(unittest.TestCase):
             for status in ("ok", "refusal", "invalid", "error"):
                 event("question.saved", model="local-model", experiment="test",
                       experiment_index=2, experiment_total=15,
-                      trial=3, total=100, status=status, text="private response")
+                      trial=3, total=100, repetition=2, repetitions=2,
+                      status=status, text="private response")
             event("question.response.received", text="private response")
             event("question.skipped", model="local-model", trial=1, total=100)
         lines = output.getvalue().splitlines()
         self.assertEqual(len(lines), 4)
         for line, status in zip(lines, ("OK", "REFUSAL", "INVALID RESPONSE", "ERROR")):
-            self.assertIn(f"local-model | Test 2/15 | Request 3/100 | {status}", line)
+            self.assertIn(f"local-model | Test 2/15 | Request 3/100 | Repetition 2/2 | {status}", line)
             self.assertNotIn(" | test | ", line)
         self.assertNotIn("private response", output.getvalue())
+
+    def test_repetitions_share_the_request_status_line_and_remain_in_file(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run.log"
+            with file_logging(path), redirect_stdout(output):
+                for repetition in (1, 2):
+                    event("question.saved", model="fixture", experiment_index=1,
+                          experiment_total=1, trial=repetition, total=2,
+                          repetition=repetition, repetitions=2, status="ok")
+            lines = output.getvalue().splitlines()
+            self.assertEqual(len(lines), 2)
+            for repetition, line in enumerate(lines, 1):
+                self.assertIn(f"Repetition {repetition}/2 | OK", line)
+            details = path.read_text()
+            self.assertIn("repetition=1 repetitions=2", details)
+            self.assertIn("repetition=2 repetitions=2", details)

@@ -188,7 +188,8 @@ def execute(root, store, client, models, experiments, runtime, offline=False, ha
             for repetition in range(experiment["repetitions"]):
                 for item_index, item in enumerate(q["items"], 1):
                     trial_context = context | {"item": item["id"], "repetition": repetition + 1,
-                                               "trial": repetition * len(q["items"]) + item_index,
+                                                "repetitions": experiment["repetitions"],
+                                                "trial": repetition * len(q["items"]) + item_index,
                                                "total": total}
                     trial_id = fingerprint([run_id, item["id"], repetition])
                     if store.completed(trial_id):

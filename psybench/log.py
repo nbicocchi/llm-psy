@@ -37,7 +37,8 @@ def console_message(name, fields):
     )
     context = (
         f"{test_context} | "
-        f"Request {fields.get('trial', '?')}/{fields.get('total', '?')}"
+        f"Request {fields.get('trial', '?')}/{fields.get('total', '?')} | "
+        f"Repetition {fields.get('repetition', '?')}/{fields.get('repetitions', '?')}"
     )
     if name == "question.request.started":
         return None
