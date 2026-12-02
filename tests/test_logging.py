@@ -1,6 +1,7 @@
 """Progress must be visible before a potentially slow request completes."""
 
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
 import io
 from pathlib import Path
 import re
@@ -32,7 +33,10 @@ class EventLoggingTests(unittest.TestCase):
             self.assertEqual(text.count("first.event"), 1)
             self.assertEqual(text.count("second.event"), 1)
             self.assertNotIn("outside.event", text)
-            self.assertEqual(text.splitlines(), output.getvalue().splitlines()[:2])
+            self.assertEqual(
+                [line.split(" ", 1)[1] for line in text.splitlines()],
+                [line.split(" ", 1)[1] for line in output.getvalue().splitlines()[:2]],
+            )
 
     def test_cli_custom_log_file_contains_start_and_completion(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -70,25 +74,48 @@ class EventLoggingTests(unittest.TestCase):
         with patch("builtins.print") as output:
             event("test.event", text="one\n\x1b[31mtwo", count=2)
         line = output.call_args.args[0]
-        self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z INFO +test.event ")
+        self.assertRegex(line, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d\d:\d\d INFO +test.event ")
         self.assertNotIn("\n", line)
         self.assertNotIn("\x1b", line)
         self.assertIn('text="one\\n\\u001b[31mtwo"', line)
         self.assertTrue(output.call_args.kwargs["flush"])
 
+    def test_terminal_uses_local_time_and_file_keeps_utc(self):
+        instant = datetime(2026, 12, 2, 16, 0, tzinfo=timezone.utc)
+        local = instant.astimezone(timezone(timedelta(hours=1)))
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run.log"
+            with patch("psybench.log.datetime") as clock, \
+                    file_logging(path), redirect_stdout(output):
+                clock.now.return_value.isoformat.return_value = instant.isoformat(timespec="milliseconds")
+                clock.now.return_value.astimezone.return_value = local
+                event("test.event")
+                event("question.saved", model="local", experiment="test",
+                      trial=1, total=2, status="ok")
+            self.assertTrue(all(line.startswith("2026-12-02T17:00:00.000+01:00")
+                                for line in output.getvalue().splitlines()))
+            self.assertTrue(all(line.startswith("2026-12-02T16:00:00.000Z")
+                                for line in path.read_text().splitlines()))
+
     def test_http_request_is_logged_before_network_wait(self):
         client = LMStudio("http://127.0.0.1:1234")
         output = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "run.log"
 
-        def network(path, payload):
-            self.assertIn("http.request.started", output.getvalue())
-            self.assertIn('timeout_seconds=120', output.getvalue())
-            self.assertNotIn("http.response.received", output.getvalue())
-            return {"data": []}
+            def network(endpoint, payload):
+                text = path.read_text()
+                self.assertIn("http.request.started", text)
+                self.assertIn('timeout_seconds=120', text)
+                self.assertNotIn("http.response.received", text)
+                return {"data": []}
 
-        with redirect_stdout(output), patch.object(client, "_request", side_effect=network):
-            client.request("/api/v0/models")
-        text = output.getvalue()
+            with file_logging(path), redirect_stdout(output), \
+                    patch.object(client, "_request", side_effect=network):
+                client.request("/api/v0/models")
+            text = path.read_text()
+        self.assertEqual(output.getvalue(), "")
         self.assertIn('url="http://127.0.0.1:1234/api/v0/models"', text)
         self.assertIn("http.response.received", text)
         self.assertIn("elapsed_seconds=", text)
@@ -114,18 +141,27 @@ class EventLoggingTests(unittest.TestCase):
                      "capabilities": ["text"]}
             experiment = {"id": "test", "definition": questionnaire(), "repetitions": 1,
                           "temperature": 0.7, "seed": 42, "max_tokens": 32}
+            path = root / "run.log"
 
             def generate(*args, **kwargs):
-                self.assertIn("question.request.started", output.getvalue())
-                self.assertIn('message="Waiting for LM Studio response"', output.getvalue())
-                if 'item="b"' in output.getvalue():
+                self.assertIn("question.request.started", path.read_text())
+                if 'item="b"' in path.read_text():
+                    self.assertNotIn("Request 2/2", output.getvalue())
                     raise TimeoutError("deadline reached")
+                self.assertNotIn(" | Request ", output.getvalue())
                 return {"done": True, "response": '{"choice": 4}', "finish_reason": "stop",
                         "raw": {"usage": {"completion_tokens": 6}}}
 
-            with redirect_stdout(output), patch.object(client, "generate", side_effect=generate):
+            with file_logging(path), redirect_stdout(output), \
+                    patch.object(client, "generate", side_effect=generate):
                 execute(root, store, client, [model], [experiment], {}, hardware={"test": True})
-            text = output.getvalue()
+            console = output.getvalue()
+            self.assertIn("test | Test 1/1 | Request 1/2 | OK", console)
+            self.assertIn("test | Test 1/1 | Request 2/2 | ERROR", console)
+            self.assertEqual(len([line for line in console.splitlines() if " | Request " in line]), 2)
+            self.assertNotIn('choice', console)
+            self.assertNotIn("question.response.received", console)
+            text = path.read_text()
             for name in ("runner.started", "model.started", "experiment.started",
                          "question.request.started", "question.response.received",
                          "question.failed", "question.saved", "experiment.completed",
@@ -138,3 +174,21 @@ class EventLoggingTests(unittest.TestCase):
             self.assertIn('"ok": 1', text)
             self.assertIn('"error": 1', text)
             self.assertTrue(all(re.match(r"^\d{4}-\d\d-\d\dT", line) for line in text.splitlines()))
+
+    def test_terminal_statuses_do_not_expose_responses(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            event("question.request.started", model="local-model", experiment="test",
+                  experiment_index=2, experiment_total=15, trial=3, total=100)
+            for status in ("ok", "refusal", "invalid", "error"):
+                event("question.saved", model="local-model", experiment="test",
+                      experiment_index=2, experiment_total=15,
+                      trial=3, total=100, status=status, text="private response")
+            event("question.response.received", text="private response")
+            event("question.skipped", model="local-model", trial=1, total=100)
+        lines = output.getvalue().splitlines()
+        self.assertEqual(len(lines), 4)
+        for line, status in zip(lines, ("OK", "REFUSAL", "INVALID RESPONSE", "ERROR")):
+            self.assertIn(f"local-model | Test 2/15 | Request 3/100 | {status}", line)
+            self.assertNotIn(" | test | ", line)
+        self.assertNotIn("private response", output.getvalue())

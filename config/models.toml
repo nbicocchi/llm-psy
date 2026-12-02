@@ -1,64 +1,65 @@
-# LM Studio model IDs, exactly as advertised by the server.
+# model: exact LM Studio server identifier.
+# id: local research identity, separate from the server identifier.
 [[models]]
-id = "lmstudio-qwen3-14b"
+id = "qwen/qwen3-14b"
 model = "qwen/qwen3-14b"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text"]
 # Reasoning can consume the former 128-token questionnaire budget before the answer.
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-ministral-3-14b-instruct"
+id = "ministral-3-14b-instruct-2512"
 model = "ministral-3-14b-instruct-2512"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text", "vision"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-deepseek-r1-distill-qwen-14b"
+id = "deepseek-r1-distill-qwen-14b"
 model = "deepseek-r1-distill-qwen-14b"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-qwen2.5-coder-14b"
+id = "qwen/qwen2.5-coder-14b"
 model = "qwen/qwen2.5-coder-14b"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-nemotron-nano-12b-v2"
+id = "nvidia_nvidia-nemotron-nano-12b-v2"
 model = "nvidia_nvidia-nemotron-nano-12b-v2"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-gemma-4-12b"
+id = "google/gemma-4-12b"
 model = "google/gemma-4-12b"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text", "vision"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-gemma-3-12b-it"
+id = "gemma-3-12b-it"
 model = "gemma-3-12b-it"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text", "vision"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-mistral-nemo-instruct-2407"
+id = "mistralai/mistral-nemo-instruct-2407"
 model = "mistralai/mistral-nemo-instruct-2407"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text"]
 max_tokens = 4096
 
 [[models]]
-id = "lmstudio-qwen3.5-9b"
+id = "qwen/qwen3.5-9b"
 model = "qwen/qwen3.5-9b"
-url = "http://192.168.1.157:1234"
+url = "http://127.0.0.1:1234"
 capabilities = ["text", "vision"]
 max_tokens = 4096

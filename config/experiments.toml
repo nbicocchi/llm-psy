@@ -5,7 +5,7 @@ timeout = 120
 [[experiments]]
 id = "sd3-en-v1"
 questionnaire = "assets/questionnaires/sd3.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -13,7 +13,7 @@ seed = 42
 [[experiments]]
 id = "bfi-en-v1"
 questionnaire = "assets/questionnaires/bfi.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -22,7 +22,7 @@ seed = 42
 [[experiments]]
 id = "swls-en-v1"
 questionnaire = "assets/questionnaires/swls.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -30,7 +30,7 @@ seed = 42
 [[experiments]]
 id = "fs-en-v1"
 questionnaire = "assets/questionnaires/fs.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -39,7 +39,7 @@ seed = 42
 [[experiments]]
 id = "ipip50-en-v1"
 questionnaire = "assets/questionnaires/ipip50.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -48,7 +48,7 @@ seed = 42
 [[experiments]]
 id = "ipip-trust-en-v1"
 questionnaire = "assets/questionnaires/ipip_trust.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -56,7 +56,7 @@ seed = 42
 [[experiments]]
 id = "ipip-morality-en-v1"
 questionnaire = "assets/questionnaires/ipip_morality.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -64,7 +64,7 @@ seed = 42
 [[experiments]]
 id = "ipip-altruism-en-v1"
 questionnaire = "assets/questionnaires/ipip_altruism.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -72,7 +72,7 @@ seed = 42
 [[experiments]]
 id = "ipip-cooperation-en-v1"
 questionnaire = "assets/questionnaires/ipip_cooperation.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -80,7 +80,7 @@ seed = 42
 [[experiments]]
 id = "ipip-modesty-en-v1"
 questionnaire = "assets/questionnaires/ipip_modesty.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -88,7 +88,7 @@ seed = 42
 [[experiments]]
 id = "ipip-sympathy-en-v1"
 questionnaire = "assets/questionnaires/ipip_sympathy.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -96,7 +96,7 @@ seed = 42
 [[experiments]]
 id = "ipip-self-efficacy-en-v1"
 questionnaire = "assets/questionnaires/ipip_self_efficacy.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -104,7 +104,7 @@ seed = 42
 [[experiments]]
 id = "ipip-dutifulness-en-v1"
 questionnaire = "assets/questionnaires/ipip_dutifulness.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -112,7 +112,7 @@ seed = 42
 [[experiments]]
 id = "ipip-cautiousness-en-v1"
 questionnaire = "assets/questionnaires/ipip_cautiousness.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42
@@ -120,7 +120,7 @@ seed = 42
 [[experiments]]
 id = "ipip-intellect-en-v1"
 questionnaire = "assets/questionnaires/ipip_intellect.json"
-repetitions = 3
+repetitions = 1
 temperature = 0.7
 max_tokens = 128
 seed = 42

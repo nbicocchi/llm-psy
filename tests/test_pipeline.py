@@ -218,7 +218,7 @@ class PipelineTests(unittest.TestCase):
         manifest = next(m for m in self.store.runs().values() if m["config"]["experiment_id"] == "second")
         self.assertEqual(manifest["artifact"]["show"], old)
         self.assertEqual(manifest["runtime_model_metadata"], new)
-        self.assertEqual(manifest["model_metadata_policy"], "lmstudio-metadata-v1")
+        self.assertEqual(manifest["model_metadata_policy"], "lmstudio-metadata-v2")
 
     def test_changed_protocol_creates_variant(self):
         self.run_trials()

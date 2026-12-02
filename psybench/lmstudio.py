@@ -46,9 +46,15 @@ def request_deadline(seconds):
 
 
 def metadata_identity(metadata):
-    """lmstudio-metadata-v1: loading state is not model identity."""
+    """lmstudio-metadata-v2: exclude transient load state, not artifact metadata.
+
+    LM Studio omits loaded_context_length when a model is unloaded. It is
+    a runtime setting, unlike max_context_length (a model capability).
+    Keep unknown fields in the identity so new artifact metadata fails closed.
+    Raw inventory, including these excluded fields, is retained separately.
+    """
     return {key: value for key, value in metadata.items()
-            if key not in {"state", "loaded_instances"}}
+            if key not in {"state", "loaded_instances", "loaded_context_length"}}
 
 
 class LMStudio:
@@ -126,7 +132,7 @@ class LMStudio:
             result[model["id"]] = {
                 "digest": "lmstudio-inventory-sha256:" + fingerprint(identity),
                 "details": {
-                    "identity_policy": "lmstudio-inventory-identity-v1",
+                    "identity_policy": "lmstudio-inventory-identity-v2",
                     "weights_verified": False,
                     "quantization_level": model.get("quantization"),
                     "family": model.get("arch"), "format": model.get("compatibility_type"),

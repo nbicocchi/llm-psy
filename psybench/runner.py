@@ -121,7 +121,7 @@ def prepare_run(root, model, experiment, runtime, artifact, version, hardware, r
         "run_id": fingerprint(identity), "package_version": __version__,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "runtime_model_metadata": runtime_metadata,
-        "model_metadata_policy": "lmstudio-metadata-v1",
+        "model_metadata_policy": "lmstudio-metadata-v2",
     }
     return manifest, images
 
@@ -162,9 +162,13 @@ def execute(root, store, client, models, experiments, runtime, offline=False, ha
             failures.append(f"{model['id']}: {exc}")
             event("model.failed", level="ERROR", **model_context, error=str(exc), next_action="next model")
             continue
-        for experiment in compatible:
+        for experiment_index, experiment in enumerate(compatible, 1):
             q = experiment["definition"]
-            context = model_context | {"experiment": experiment["id"]}
+            context = model_context | {
+                "experiment": experiment["id"],
+                "experiment_index": experiment_index,
+                "experiment_total": len(compatible),
+            }
             event("experiment.preparing", **context, items=len(q["items"]),
                   repetitions=experiment["repetitions"])
             try:
