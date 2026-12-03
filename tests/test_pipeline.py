@@ -275,6 +275,10 @@ class PipelineTests(unittest.TestCase):
         self.assertIsNone(run["traits"][0]["mean"])
         self.assertEqual(run["counts"]["refusal"], 1)
         self.assertEqual(run["counts"]["invalid"], 1)
+        self.assertEqual(run["traits"][0]["coverage"], {
+            "ok": 2, "refusal": 1, "invalid": 1, "error": 0,
+            "expected": 4, "missing": 0,
+        })
         self.run_trials()
         self.assertEqual(len(self.client.calls), 4)
 
@@ -288,6 +292,30 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(results["runs"][0]["counts"]["error"], 0)
         self.assertEqual(results["runs"][0]["traits"][0]["n"], 2)
         self.assertEqual(len((self.root / "site/assets/downloads/responses.jsonl").read_text().splitlines()), 5)
+
+    def test_scale_coverage_separates_traits_and_counts_missing_answers(self):
+        self.experiments[0]["repetitions"] = 1
+        self.experiments[0]["definition"]["items"][0]["trait"] = "First"
+        self.experiments[0]["definition"]["items"][1]["trait"] = "Second"
+        self.client.outputs = ['{"choice": 4}', '{"refusal": true}']
+        self.run_trials()
+        run_id = next(iter(self.store.runs()))
+        self.store.set_target(run_id, 2)
+        results = export_results(self.root, self.store)
+        traits = {trait["name"]: trait for trait in results["runs"][0]["traits"]}
+        self.assertEqual(traits["First"]["coverage"], {
+            "ok": 1, "refusal": 0, "invalid": 0, "error": 0,
+            "expected": 2, "missing": 1,
+        })
+        self.assertEqual(traits["Second"]["coverage"], {
+            "ok": 0, "refusal": 1, "invalid": 0, "error": 0,
+            "expected": 2, "missing": 1,
+        })
+        self.assertIsNone(traits["Second"]["mean"])
+        comparison = json.loads((self.root / "site/_data/comparison.json").read_text())
+        cells = comparison["cohorts"][0]["rows"][0]["cells"].values()
+        self.assertEqual({cell["name"]: cell["coverage"] for cell in cells},
+                         {name: trait["coverage"] for name, trait in traits.items()})
 
     def test_incomplete_response_is_saved_and_next_question_runs(self):
         incomplete = {"done": False, "finish_reason": "length", "response": '{"choice":',

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { hasScore, position, selectRows, pairs } = require('../site/assets/comparison.js');
+const { hasScore, position, selectRows, pairs, itemCoverage } = require('../site/assets/comparison.js');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
@@ -14,6 +14,14 @@ test('missing values and zero complete repetitions never become neutral scores',
   assert.equal(hasScore(undefined), false);
   assert.equal(hasScore({mean: 3, n: 0}), false);
   assert.equal(hasScore({mean: 0, n: 1}), true);
+});
+test('answer coverage distinguishes refusals, errors and absent runs without scoring partial answers', () => {
+  const cell = {mean: null, n: 0, coverage: {ok: 6, expected: 10, refusal: 1, invalid: 1, error: 1, missing: 1}};
+  assert.equal(itemCoverage(cell), '6/10 valid answers · 1 refusals · 1 invalid · 1 errors · 1 missing');
+  assert.equal(hasScore(cell), false);
+  assert.equal(itemCoverage(undefined), 'No recorded run');
+  assert.equal(itemCoverage({}), 'Item coverage unavailable');
+  assert.equal(itemCoverage({coverage: {ok: 10, expected: 10}}), '10/10 valid answers');
 });
 const rows = [
   {id: 'a', model: 'Qwen-small', family: 'qwen', cells: {x: {mean: 2, n: 1}, y: {mean: 4, n: 2}}},
@@ -60,7 +68,7 @@ class Element {
 
 test('renderer initializes charts, filters, model selection and cell inspection', () => {
   const scale = id => ({id, label: `Fixture / ${id}`, trait: id, experiment: 'fixture', min: 1, max: 5, aggregation: 'mean', protocol: {temperature: 0.7}, questionnaire_hash: 'q'});
-  const cell = mean => ({mean, n: 1, planned: 3, sd: null, percent: position(mean, 1, 5), repetitions: [{score: mean, repetition: 1}], run_id: 'run', counts: {ok: 1, refusal: 0, invalid: 0, error: 0}, expected: 3});
+  const cell = mean => ({mean, n: 1, planned: 3, sd: null, percent: position(mean, 1, 5), repetitions: [{score: mean, repetition: 1}], run_id: 'run', counts: {ok: 1, refusal: 0, invalid: 0, error: 0}, expected: 3, coverage: {ok: 1, expected: 3, refusal: 2, invalid: 0, error: 0, missing: 0}});
   const group = {id: 'group', backend: {version: 'test'}, hardware: {}, columns: [scale('x'), scale('y')], rows: rows.map(row => ({...row, url: `/models/#${row.id}`, digest: 'digest', mode: 'Model default thinking policy', cells: Object.fromEntries(Object.entries(row.cells).map(([key, value]) => [key, value.mean === null ? {...cell(3), mean: null, n: 0, percent: null, repetitions: []} : cell(value.mean)]))}))};
   const ids = {};
   const selectIds = ['cohort-select', 'family-select', 'model-select', 'dot-scale', 'scatter-x', 'scatter-y'];
@@ -83,6 +91,8 @@ test('renderer initializes charts, filters, model selection and cell inspection'
   const heatmap = ids.heatmap.children[0];
   const firstCell = heatmap.children[2].children[0].children[1].children[0];
   firstCell.listeners.click();
+  assert.equal(firstCell.children.at(-1).textContent, '1/3 valid answers · 2 refusals');
+  assert.match(firstCell.attributes['aria-label'], /1\/3 valid answers/);
   assert.equal(ids['cell-detail'].hidden, false);
   assert.equal(ids['cell-detail'].children[0].textContent, 'Qwen-small / x');
   ids['family-select'].value = 'llama';

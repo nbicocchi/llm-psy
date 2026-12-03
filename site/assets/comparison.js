@@ -7,7 +7,17 @@
     (!family || row.family === family) && row.model.toLowerCase().includes(query.toLowerCase()) &&
     (!ids.length || ids.includes(row.id)));
   const pairs = (rows, x, y) => rows.filter(row => hasScore(row.cells[x]) && hasScore(row.cells[y]));
-  if (typeof module !== "undefined") module.exports = { hasScore, position, selectRows, pairs };
+  const itemCoverage = cell => {
+    if (!cell) return "No recorded run";
+    const c = cell.coverage;
+    if (!c) return "Item coverage unavailable";
+    return `${c.ok}/${c.expected} valid answers` +
+      (c.refusal ? ` · ${c.refusal} refusals` : "") +
+      (c.invalid ? ` · ${c.invalid} invalid` : "") +
+      (c.error ? ` · ${c.error} errors` : "") +
+      (c.missing ? ` · ${c.missing} missing` : "");
+  };
+  if (typeof module !== "undefined") module.exports = { hasScore, position, selectRows, pairs, itemCoverage };
   if (typeof document === "undefined") return;
   const payload = document.getElementById("comparison-data");
   if (!payload) return;
@@ -31,7 +41,7 @@
   const families = [...new Set(data.cohorts.flatMap(group => group.rows.map(row => row.family)))].sort();
   const color = row => palette[families.indexOf(row.family) % palette.length];
   const rowLabel = row => `${row.model} · ${row.mode} · ${row.digest.slice(0, 8)}`;
-  const coverage = cell => cell ? `${cell.n}/${cell.planned} complete` : "No recorded run";
+  const coverage = cell => cell ? `${cell.n}/${cell.planned} complete repetitions · ${itemCoverage(cell)}` : "No recorded run";
   const cellLabel = cell => hasScore(cell) ? `${format(cell.mean)} · ${coverage(cell)}` : cell ? `No complete repetition · ${coverage(cell)}` : "No recorded run";
   const options = (select, entries, selected) => {
     select.replaceChildren();
@@ -88,7 +98,7 @@
   }
   function heatmap(selected) {
     const result = node("table", undefined, "heatmap-table");
-    result.append(node("caption", "Means in original units; colors show theoretical range position. Complete/planned repetitions appear below each mean."));
+    result.append(node("caption", "Means use complete repetitions only; colors show theoretical range position. Each cell shows complete/planned repetitions and valid/planned answers for that scale, including refusals and errors."));
     const head = node("thead"), tr = node("tr");
     const first = node("th", "Model / scale"); first.scope = "col"; tr.append(first);
     cohort().columns.forEach(scale => {
@@ -121,6 +131,7 @@
           button.classList.add("missing-score");
           button.append(node("strong", "—"), node("small", cell ? `${cell.n}/${cell.planned}` : "No run"));
         }
+        if (cell) button.append(node("small", itemCoverage(cell)));
         const description = `${row.model}, ${scale.label}: ${cellLabel(cell)}${hasScore(cell) ? `; ${format(cell.percent)}% of theoretical range; SD ${format(cell.sd)}` : ""}`;
         button.title = description; button.setAttribute("aria-label", description);
         button.addEventListener("click", () => inspect(row, scale, cell));

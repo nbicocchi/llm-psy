@@ -20,7 +20,7 @@
 - Multiple LM Studio instances are supported via per-model URLs. Use distinct model IDs for the same model on different servers. URLs currently accept HTTP loopback or private IPv4 LAN addresses, not arbitrary public endpoints.
 - `config/experiments.toml` defines the experiments and shared runtime timeout. Context length, model loading/unloading and reasoning settings are managed by the LM Studio operator; the runner does not set them.
 - The current selection contains 15 English Likert experiments, all with `repetitions = 1`: SD3, BFI, SWLS, FS, IPIP50 and ten IPIP facet questionnaires. Keep one repetition unless the user requests otherwise. Visual questionnaires and stimuli remain supported assets but are not enabled experiments; do not re-enable them automatically.
-- An optional per-model `max_tokens` overrides experiment token limits and is stored in protocol configuration/run identity. All currently configured models use `max_tokens = 4096`. This budget does not guarantee completion before the request deadline.
+- An optional per-model `max_tokens` overrides experiment token limits and is stored in protocol configuration/run identity. All configured models use `max_tokens = 4096`. This budget does not guarantee completion before the request deadline.
 - Embedding-only entries are supported in configuration via `capabilities = ["embedding"]`, but none are currently configured. They are N/A for text/vision experiments; there is no embedding benchmark or embeddings inference adapter.
 - Do not hardcode the number of configured models, their URLs, or total planned trials in implementation or tests. Use explicit temporary fixtures to test multi-instance routing.
 

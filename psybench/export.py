@@ -55,6 +55,11 @@ def export_results(root, store):
             for trait in traits:
                 items = [item for item in q["items"] if item["trait"] == trait]
                 ids = {item["id"] for item in items}
+                scale_trials = [t for t in selected if t["item_id"] in ids
+                                and 0 <= t["repetition"] < repetitions]
+                scale_counts = {status: sum(t["status"] == status for t in scale_trials)
+                                for status in ("ok", "invalid", "refusal", "error")}
+                expected_items = repetitions * len(items)
                 complete_scores = []
                 for repetition in range(repetitions):
                     valid = [t for t in selected if t["repetition"] == repetition and t["item_id"] in ids and t["status"] == "ok"]
@@ -72,6 +77,10 @@ def export_results(root, store):
                     "n": len(complete_scores), "planned": repetitions,
                     "scale_min": minimum,
                     "scale_max": maximum,
+                    "coverage": scale_counts | {
+                        "expected": expected_items,
+                        "missing": expected_items - len(scale_trials),
+                    },
                 })
         else:
             items_by_id = {item["id"]: item for item in q["items"]}

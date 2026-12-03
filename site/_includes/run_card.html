@@ -7,7 +7,7 @@
   <p class="coverage">{{ run.counts.ok }} valid / {{ run.expected }} planned · {{ run.counts.refusal }} explicit refusals · {{ run.counts.invalid }} invalid · {{ run.counts.error }} pending errors</p>
   <div class="table-scroll">
     <table>
-      <thead><tr><th>Trait</th><th>Mean</th><th>Scale</th><th>SD across repetitions</th><th>Complete repetitions</th></tr></thead>
+      <thead><tr><th>Trait</th><th>Mean</th><th>Scale</th><th>SD across repetitions</th><th>Complete repetitions</th><th>Answer coverage</th></tr></thead>
       <tbody>
       {% for trait in run.traits %}
         <tr>
@@ -16,6 +16,7 @@
           <td>{% if trait.mean != nil %}<meter min="{{ trait.scale_min }}" max="{{ trait.scale_max }}" value="{{ trait.mean }}">{{ trait.mean }}</meter>{% endif %} {{ trait.scale_min }}–{{ trait.scale_max }}</td>
           <td>{% if trait.sd != nil %}{{ trait.sd | round: 3 }}{% else %}—{% endif %}</td>
           <td>{{ trait.n }} / {{ trait.planned }}</td>
+          <td>{% if trait.coverage %}{{ trait.coverage.ok }}/{{ trait.coverage.expected }} valid answers · {{ trait.coverage.refusal }} refusals · {{ trait.coverage.invalid }} invalid · {{ trait.coverage.error }} errors · {{ trait.coverage.missing }} missing{% else %}Not available{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
